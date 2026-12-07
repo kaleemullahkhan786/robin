@@ -41,6 +41,7 @@ OPENAI_API = "https://api.openai.com/v1"
 ANTHROPIC_API = "https://api.anthropic.com/v1"
 GOOGLE_API = "https://generativelanguage.googleapis.com/v1beta"
 MISTRAL_API = "https://api.mistral.ai/v1"
+NVIDIA_API = "https://integrate.api.nvidia.com/v1"
 
 try:
     CACHE_TTL_SECONDS = int(float(os.getenv("MODEL_REGISTRY_TTL_HOURS", "24")) * 3600)
@@ -185,6 +186,19 @@ def _fetch_mistral(cfg: RobinConfig) -> List[str]:
     return sorted(out)
 
 
+def _fetch_nvidia(cfg: RobinConfig) -> List[str]:
+    """NVIDIA NIM exposes an OpenAI-compatible model catalogue."""
+    data = _get_json(
+        NVIDIA_API + "/models",
+        {"Authorization": "Bearer {}".format(cfg.nvidia_api_key)},
+    )
+    return sorted(
+        (m["id"] for m in data.get("data", [])
+         if m.get("id") and not _looks_non_chat(m["id"])),
+        key=_version_sort_key,
+    )
+
+
 def _openrouter_base(cfg: RobinConfig) -> str:
     """The configured OpenRouter base URL, or the public one if it is not a URL."""
     configured = (cfg.openrouter_base_url or "").strip().rstrip("/")
@@ -220,6 +234,7 @@ PROVIDERS = {
     "anthropic": {"fetch": _fetch_anthropic, "key": lambda cfg: cfg.anthropic_api_key},
     "google": {"fetch": _fetch_google, "key": lambda cfg: cfg.google_api_key},
     "mistral": {"fetch": _fetch_mistral, "key": lambda cfg: cfg.mistral_api_key},
+    "nvidia": {"fetch": _fetch_nvidia, "key": lambda cfg: cfg.nvidia_api_key},
     "openrouter": {"fetch": _fetch_openrouter, "key": lambda cfg: cfg.openrouter_api_key},
 }
 
@@ -230,6 +245,7 @@ ENDPOINTS = {
     "anthropic": lambda cfg: ANTHROPIC_API,
     "google": lambda cfg: GOOGLE_API,
     "mistral": lambda cfg: MISTRAL_API,
+    "nvidia": lambda cfg: NVIDIA_API,
     "openrouter": _openrouter_base,
 }
 
@@ -569,7 +585,7 @@ def get_entries(cfg: Optional[RobinConfig] = None,
     available = set(configured_providers(cfg))
     entries = []
 
-    for provider in ("openai", "anthropic", "google", "mistral"):
+    for provider in ("openai", "anthropic", "google", "mistral", "nvidia"):
         if provider not in available:
             continue
         for model_name in registry.get(provider, []):
