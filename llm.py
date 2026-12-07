@@ -79,7 +79,9 @@ def _ensure_credentials(model_choice: str, llm_class, model_params: dict,
         _require(cfg.google_api_key, "GOOGLE_API_KEY", "Google Gemini")
     elif "ChatOpenAI" in class_name:
         base_url = (model_params or {}).get("base_url", "").lower()
-        if "openrouter" in base_url:
+        if "integrate.api.nvidia.com" in base_url:
+            _require(cfg.nvidia_api_key, "NVIDIA_API_KEY", "NVIDIA")
+        elif "openrouter" in base_url:
             _require(cfg.openrouter_api_key, "OPENROUTER_API_KEY", "OpenRouter")
         elif base_url and ("localhost" in base_url or "127.0.0.1" in base_url):
             pass  # A local model needs no API key.

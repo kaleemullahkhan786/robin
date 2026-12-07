@@ -96,6 +96,33 @@ class MistralCatalogue(RegistryTestCase):
                                       {"Authorization": "Bearer test-mistral"})
 
 
+class NvidiaCatalogue(RegistryTestCase):
+    def test_live_discovery_uses_the_nvidia_key_and_keeps_chat_models(self):
+        cfg = RobinConfig(nvidia_api_key="test-nvidia", ollama_base_url=None)
+        catalogue = {"data": [
+            {"id": "nvidia/nemotron-chat"},
+            {"id": "nvidia/text-embedding-model"},
+            {"id": "nvidia/nemotron-vision-only"},
+        ]}
+        with mock.patch.object(model_registry, "_get_json", return_value=catalogue) as fetch:
+            self.assertEqual(model_registry._fetch_nvidia(cfg), ["nvidia/nemotron-chat"])
+        fetch.assert_called_once_with(model_registry.NVIDIA_API + "/models",
+                                      {"Authorization": "Bearer test-nvidia"})
+
+    def test_registry_entries_and_client_resolve_nvidia_models(self):
+        cfg = RobinConfig(nvidia_api_key="test-nvidia", ollama_base_url=None)
+        with self.providers(nvidia=serves("nvidia/nemotron-chat")):
+            entries = model_registry.get_entries(cfg, force_refresh=True)
+        self.assertEqual(entries, [{"key": "nvidia/nemotron-chat",
+                                    "provider": "nvidia",
+                                    "model_name": "nvidia/nemotron-chat"}])
+        with mock.patch.object(llm_utils, "_registry_entries", return_value=entries):
+            client = llm.get_llm("nvidia/nemotron-chat", cfg)
+        self.assertIsInstance(client, llm_utils.ChatOpenAI)
+        self.assertEqual(client.openai_api_base.rstrip("/"), model_registry.NVIDIA_API)
+        self.assertEqual(client.openai_api_key.get_secret_value(), "test-nvidia")
+
+
 class ModelShutdownDates(RegistryTestCase):
     def setUp(self):
         super().setUp()

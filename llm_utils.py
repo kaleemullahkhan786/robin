@@ -160,6 +160,11 @@ def _provider_constructor(provider: str, model_name: str,
         return {"class": ChatMistralAI,
                 "constructor_params": {"model": model_name,
                                        "api_key": cfg.mistral_api_key}}
+    if provider == "nvidia":
+        return {"class": ChatOpenAI,
+                "constructor_params": dict(model_name=model_name,
+                                           base_url=model_registry.NVIDIA_API,
+                                           api_key=cfg.nvidia_api_key)}
     if provider == "openrouter":
         return {"class": ChatOpenAI,
                 "constructor_params": dict(model_name=model_name,
